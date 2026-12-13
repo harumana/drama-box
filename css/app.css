@@ -334,6 +334,11 @@ body.no-art .cover img { display: none; }
 .empty h3 { font-size: 16px; font-weight: 800; color: var(--ink); margin-bottom: 6px; letter-spacing: -.02em; }
 .empty p { font-size: 13px; line-height: 1.65; color: var(--ink-3); }
 .empty .btn { margin-top: 16px; }
+.empty.centered {
+  min-height: calc(100dvh - 280px);
+  display: flex; flex-direction: column; justify-content: center; align-items: center;
+  padding-top: 10px; padding-bottom: 10px;
+}
 
 .skel { animation: pulse 1.4s ease infinite; }
 @keyframes pulse { 0%, 100% { opacity: .55; } 50% { opacity: .95; } }

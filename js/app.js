@@ -179,7 +179,7 @@ function renderLibrary() {
   if (filterSource !== 'all' && !store.source(filterSource)) filterSource = 'all';
   if (!store.sources.length) {
     el.innerHTML = `
-      <div class="empty">
+      <div class="empty centered">
         <div class="emoji">${icon('headphone')}</div>
         <h3>아직 드라이브가 없어요</h3>
         <p>오디오 드라마가 담긴 구글 드라이브 폴더를<br>연결하면 여기에 작품이 쌓여요.<br>계정 로그인 없이 공개 폴더도 돼요.</p>
@@ -833,7 +833,7 @@ function renderBookmarks() {
   const segs = store.segments();
   if (!segs.length) {
     el.innerHTML = `
-      <div class="empty">
+      <div class="empty centered">
         <div class="emoji">${icon('bookmark')}</div>
         <h3>저장한 구간이 없어요</h3>
         <p>재생 화면에서 A와 B를 잡고<br><b>+ 구간 저장</b>을 누르면<br>좋아하는 장면이 여기에 모여요.</p>
@@ -932,7 +932,7 @@ function renderQueue() {
   const recent = recentItems();
   if (!cur && !recent.length) {
     el.innerHTML = `
-      <div class="empty">
+      <div class="empty centered">
         <div class="emoji">${icon('list')}</div>
         <h3>재생목록이 비어 있어요</h3>
         <p>보관함에서 작품을 열고 트랙을 누르면<br>여기에 재생 순서가 쌓여요.</p>
