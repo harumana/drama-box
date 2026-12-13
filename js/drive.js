@@ -100,7 +100,14 @@ export class DriveHub {
 
   async pushToken(source) {
     if (!source) return;
-    const reg = this.sw || (await navigator.serviceWorker?.ready?.().catch(() => null));
+    if (!('serviceWorker' in navigator)) return;
+    let reg = this.sw;
+    if (!reg) {
+      reg = await Promise.race([
+        navigator.serviceWorker.ready.catch(() => null),
+        new Promise((resolve) => setTimeout(() => resolve(null), 1500)),
+      ]);
+    }
     const worker = reg && (reg.active || navigator.serviceWorker.controller);
     if (!worker) return;
     try { worker.postMessage({ type: 'drama-token', sourceId: source.id, token: source.token || '' }); } catch {}

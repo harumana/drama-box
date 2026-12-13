@@ -4,6 +4,19 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1" />
 <meta name="theme-color" content="#ffffff" id="themeColor" />
+<script>
+/* 첫 페인트 전에 테마·앨범아트 설정을 적용해 깜빡임을 막는다 */
+try {
+  var raw = localStorage.getItem('dramabox.v1');
+  var st = raw ? (JSON.parse(raw).settings || {}) : {};
+  var th = st.theme || 'system';
+  document.documentElement.dataset.theme = th;
+  var dark = th === 'dark' || (th === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+  var m = document.querySelector('meta[name="theme-color"]');
+  if (m) m.setAttribute('content', dark ? '#12141c' : '#f6f7fb');
+  if (st.artHidden) document.documentElement.classList.add('no-art');
+} catch (e) {}
+</script>
 <title>DRAMA BOX</title>
 <meta name="description" content="DRAMA BOX — 구글 드라이브에 모아 둔 오디오 드라마를 이어 듣고, 구간을 저장하고, A-B로 반복하는 나만의 보관함." />
 <link rel="manifest" href="manifest.webmanifest" />

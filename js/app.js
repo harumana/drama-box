@@ -39,6 +39,7 @@ let closingUI = false;
    ========================================================= */
 function boot() {
   applyTheme();
+  document.documentElement.classList.toggle('no-art', !!store.settings.artHidden);
   document.body.classList.toggle('no-art', !!store.settings.artHidden);
   setupPlayer();
   bindGlobal();
@@ -717,6 +718,7 @@ function bindPlayerControls() {
 function toggleArt() {
   const next = !store.settings.artHidden;
   store.setSetting('artHidden', next);
+  document.documentElement.classList.toggle('no-art', next);
   document.body.classList.toggle('no-art', next);
   updatePlayerUI();
   renderView({ refresh: true });
@@ -1348,6 +1350,7 @@ async function importBackup() {
       try {
         store.importObject(obj, { merge: b.dataset.mode === 'merge' });
         applyTheme();
+        document.documentElement.classList.toggle('no-art', !!store.settings.artHidden);
         document.body.classList.toggle('no-art', !!store.settings.artHidden);
         closeSheet();
         setView('library');
