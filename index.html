@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1" />
+<meta name="theme-color" content="#ffffff" id="themeColor" />
+<title>DRAMA BOX</title>
+<meta name="description" content="DRAMA BOX — 구글 드라이브에 모아 둔 오디오 드라마를 이어 듣고, 구간을 저장하고, A-B로 반복하는 나만의 보관함." />
+<link rel="manifest" href="manifest.webmanifest" />
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml" />
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-title" content="DRAMA BOX" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="format-detection" content="telephone=no" />
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+<link rel="preconnect" href="https://accounts.google.com" crossorigin />
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" media="print" onload="this.media='all'" />
+<link rel="stylesheet" href="css/app.css?v=1" />
+</head>
+<body>
+
+<svg class="sprite" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.4v13.2a1 1 0 0 0 1.54.84l10.1-6.6a1 1 0 0 0 0-1.68L9.54 4.56A1 1 0 0 0 8 5.4Z" fill="currentColor"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><rect x="7" y="5" width="3.7" height="14" rx="1.4" fill="currentColor"/><rect x="13.3" y="5" width="3.7" height="14" rx="1.4" fill="currentColor"/></symbol>
+  <symbol id="i-prev" viewBox="0 0 24 24"><path d="M18.2 5.7v12.6a1 1 0 0 1-1.55.83L8.4 13.4a1 1 0 0 1 0-1.66l8.25-5.75a1 1 0 0 1 1.55.83Z" fill="currentColor"/><rect x="4.4" y="5.2" width="2.7" height="13.6" rx="1.3" fill="currentColor"/></symbol>
+  <symbol id="i-next" viewBox="0 0 24 24"><path d="M5.8 5.7v12.6a1 1 0 0 0 1.55.83l8.25-5.73a1 1 0 0 0 0-1.66L7.35 4.87A1 1 0 0 0 5.8 5.7Z" fill="currentColor"/><rect x="16.9" y="5.2" width="2.7" height="13.6" rx="1.3" fill="currentColor"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="M6.3 6.3 17.7 17.7M17.7 6.3 6.3 17.7" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></symbol>
+  <symbol id="i-chev-down" viewBox="0 0 24 24"><path d="m6 9.5 6 6 6-6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-chev-left" viewBox="0 0 24 24"><path d="m14.5 6-6 6 6 6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.4" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="m16 16 4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+  <symbol id="i-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.1" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M12 3.6v2.2M12 18.2v2.2M3.6 12h2.2M18.2 12h2.2M6.1 6.1l1.6 1.6M16.3 16.3l1.6 1.6M17.9 6.1l-1.6 1.6M7.7 16.3l-1.6 1.6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
+  <symbol id="i-timer" viewBox="0 0 24 24"><circle cx="12" cy="13" r="7.2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M12 9.6V13l2.4 1.6M9.4 3.8h5.2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
+  <symbol id="i-repeat" viewBox="0 0 24 24"><path d="M5 9.2A4.2 4.2 0 0 1 9.2 5h9.1M18.3 5l-3-2.7M18.3 5l-3 2.7" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M19 14.8A4.2 4.2 0 0 1 14.8 19H5.7M5.7 19l3 2.7M5.7 19l3-2.7" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-repeat-one" viewBox="0 0 24 24"><path d="M5 9.2A4.2 4.2 0 0 1 9.2 5h9.1M18.3 5l-3-2.7M18.3 5l-3 2.7" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M19 14.8A4.2 4.2 0 0 1 14.8 19H5.7M5.7 19l3 2.7M5.7 19l3-2.7" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M11.2 9.6h1V15" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></symbol>
+  <symbol id="i-speed" viewBox="0 0 24 24"><path d="M4.4 16.4a8 8 0 1 1 15.2 0" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path d="m12 15.4 3.3-4.6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="12" cy="16.1" r="1.5" fill="currentColor"/></symbol>
+  <symbol id="i-ab" viewBox="0 0 24 24"><path d="M9.4 4.6 5.2 19.4M18.8 4.6l-4.2 14.8M3.4 15.2h17.2M3.4 9.2h17.2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" opacity=".25"/><path d="M9.4 4.6 5.2 19.4M18.8 4.6l-4.2 14.8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+  <symbol id="i-bookmark" viewBox="0 0 24 24"><path d="M6.4 4.4h11.2a1 1 0 0 1 1 1v14.3a.6.6 0 0 1-.92.5L12 17.1l-5.68 3.1a.6.6 0 0 1-.92-.5V5.4a1 1 0 0 1 1-1Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></symbol>
+  <symbol id="i-bookmark-fill" viewBox="0 0 24 24"><path d="M6.4 4.4h11.2a1 1 0 0 1 1 1v14.3a.6.6 0 0 1-.92.5L12 17.1l-5.68 3.1a.6.6 0 0 1-.92-.5V5.4a1 1 0 0 1 1-1Z" fill="currentColor"/></symbol>
+  <symbol id="i-library" viewBox="0 0 24 24"><rect x="3.4" y="4.2" width="4" height="15.6" rx="1.4" fill="currentColor"/><rect x="9.1" y="4.2" width="4" height="15.6" rx="1.4" fill="currentColor" opacity=".6"/><path d="m15.6 5.6 3.9-1.05a1 1 0 0 1 1.22.73l3 11.1a1 1 0 0 1-.73 1.23l-2.4.64a1 1 0 0 1-1.23-.73L15.6 5.6Z" fill="currentColor" opacity=".35"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24"><path d="M4.2 7.2h15.6M4.2 12h15.6M4.2 16.8h10.2" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></symbol>
+  <symbol id="i-drive" viewBox="0 0 24 24"><path d="M9.2 3.6h5.6l5.6 9.7h-5.6L9.2 3.6Z" fill="currentColor" opacity=".55"/><path d="M9.2 3.6 3.6 13.3l2.8 4.9 5.6-9.7-2.8-4.9Z" fill="currentColor" opacity=".85"/><path d="M6.4 18.2h11.2l2.8-4.9H9.2l-2.8 4.9Z" fill="currentColor" opacity=".35"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M5.4 6.8h13.2M9.4 6.8V4.6h5.2v2.2M7 6.8l.8 12.4a1.4 1.4 0 0 0 1.4 1.3h5.6a1.4 1.4 0 0 0 1.4-1.3L17 6.8M10.2 10.6v5.8M13.8 10.6v5.8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M19.2 12a7.2 7.2 0 1 1-2.1-5.1M19.6 4.4v4.2h-4.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-link" viewBox="0 0 24 24"><path d="M10.2 13.8a3.9 3.9 0 0 0 5.5 0l2.9-2.9a3.9 3.9 0 0 0-5.5-5.5l-1.5 1.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path d="M13.8 10.2a3.9 3.9 0 0 0-5.5 0l-2.9 2.9a3.9 3.9 0 0 0 5.5 5.5l1.5-1.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.8 4.4 4.3L19 6.9" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-back10" viewBox="0 0 24 24"><path d="M11.6 6.4A5.6 5.6 0 1 1 6.4 14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path d="M8.2 3.9v2.9h2.9" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-headphone" viewBox="0 0 24 24"><path d="M4.6 15.6v-2.4a7.4 7.4 0 0 1 14.8 0v2.4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><rect x="3" y="13.6" width="3.4" height="6" rx="1.7" fill="currentColor"/><rect x="17.6" y="13.6" width="3.4" height="6" rx="1.7" fill="currentColor"/></symbol>
+  <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4.6 19.4h3.1L18.9 8.2a2.2 2.2 0 0 0 0-3.1 2.2 2.2 0 0 0-3.1 0L4.6 16.3v3.1Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="m14.2 6.7 3.1 3.1" stroke="currentColor" stroke-width="1.7"/></symbol>
+  <symbol id="i-dialogue" viewBox="0 0 24 24"><path d="M4.6 5.4h14.8a1.4 1.4 0 0 1 1.4 1.4v8a1.4 1.4 0 0 1-1.4 1.4h-8.1l-4.4 3.4a.5.5 0 0 1-.8-.4v-3h-1.5a1.4 1.4 0 0 1-1.4-1.4v-8a1.4 1.4 0 0 1 1.4-1.4Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M7.4 9.3h9.2M7.4 12.4h5.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></symbol>
+</svg>
+
+<div class="app" id="app">
+  <header class="topbar" id="topbar"></header>
+
+  <main class="main" id="main">
+    <section class="view" id="view-library" data-view="library"></section>
+    <section class="view" id="view-bookmarks" data-view="bookmarks" hidden></section>
+    <section class="view" id="view-queue" data-view="queue" hidden></section>
+    <section class="view" id="view-drive" data-view="drive" hidden></section>
+  </main>
+
+  <div class="mini" id="mini" hidden>
+    <button class="mini-body" id="miniBody" aria-label="재생 화면 열기">
+      <span class="mini-art" id="miniArt"></span>
+      <span class="mini-text">
+        <span class="mini-track" id="miniTrack">—</span>
+        <span class="mini-work" id="miniWork"></span>
+      </span>
+      <span class="mini-time" id="miniTime">0:00</span>
+    </button>
+    <button class="mini-btn" id="miniPlay" aria-label="재생/일시정지"></button>
+    <span class="mini-progress"><span id="miniBar"></span></span>
+  </div>
+
+  <nav class="tabbar" id="tabbar" role="tablist">
+    <button class="tab" data-tab="library" role="tab"><svg><use href="#i-library"/></svg><span>보관함</span></button>
+    <button class="tab" data-tab="bookmarks" role="tab"><svg><use href="#i-bookmark"/></svg><span>북마크</span></button>
+    <button class="tab" data-tab="queue" role="tab"><svg><use href="#i-list"/></svg><span>재생목록</span></button>
+    <button class="tab" data-tab="drive" role="tab"><svg><use href="#i-drive"/></svg><span>드라이브</span></button>
+  </nav>
+</div>
+
+<section class="work-screen" id="workScreen" hidden aria-label="작품 상세"></section>
+
+<div class="player" id="player" hidden aria-label="재생 화면" role="dialog" aria-modal="true">
+  <div class="player-head">
+    <button class="pill-btn" id="btnSleep" aria-label="수면 타이머">
+      <svg><use href="#i-timer"/></svg><span id="sleepLabel">타이머</span>
+    </button>
+    <span class="player-eyebrow" id="playerEyebrow">재생 중</span>
+    <button class="icon-btn" id="btnClosePlayer" aria-label="재생 화면 닫기"><svg><use href="#i-close"/></svg></button>
+  </div>
+  <div class="player-scroll" id="playerScroll">
+    <div class="art-wrap">
+      <div class="art" id="art"></div>
+      <button class="art-toggle" id="btnArt" aria-pressed="true"><span class="dot"></span><span id="artLabel">앨범아트 ON</span></button>
+    </div>
+
+    <div class="np">
+      <p class="np-work" id="npWork">작품을 선택해 주세요</p>
+      <h1 class="np-track" id="npTrack">—</h1>
+      <p class="np-sub" id="npSub"></p>
+    </div>
+
+    <div class="pcontrols">
+      <button class="ctrl" id="btnRepeat" aria-label="반복 모드"><svg><use href="#i-repeat"/></svg><span id="repeatLabel">끔</span></button>
+      <button class="ctrl" id="btnSpeed" aria-label="재생 속도"><svg><use href="#i-speed"/></svg><span id="speedLabel">1.0x</span></button>
+      <button class="ctrl" id="btnAB" aria-label="A-B 구간"><svg><use href="#i-ab"/></svg><span id="abLabel">AB</span></button>
+      <button class="ctrl" id="btnMark" aria-label="구간 북마크 저장"><svg><use href="#i-bookmark"/></svg><span>북마크</span></button>
+    </div>
+
+    <div class="seek">
+      <div class="seek-track" id="seekTrack">
+        <div class="seek-ab" id="seekAB" hidden></div>
+        <div class="seek-fill" id="seekFill"></div>
+        <div class="seek-thumb" id="seekThumb"></div>
+        <input type="range" id="seekRange" min="0" max="1000" step="1" value="0" aria-label="재생 위치" />
+      </div>
+      <div class="times"><span id="timeNow">0:00</span><span id="timeTotal">0:00</span></div>
+    </div>
+
+    <div class="transport">
+      <button class="icon-btn sm" id="btnPrev" aria-label="이전 트랙"><svg><use href="#i-prev"/></svg></button>
+      <button class="skip" id="btnBack"><svg><use href="#i-back10"/></svg><span id="backLabel">10</span></button>
+      <button class="playbtn" id="btnPlay" aria-label="재생"><svg><use href="#i-play"/></svg></button>
+      <button class="skip" id="btnFwd"><span id="fwdLabel">10</span><svg class="flip"><use href="#i-back10"/></svg></button>
+      <button class="icon-btn sm" id="btnNext" aria-label="다음 트랙"><svg><use href="#i-next"/></svg></button>
+    </div>
+
+    <section class="abbox" id="abbox">
+      <div class="abbox-head">
+        <h2>A-B 구간</h2>
+        <span class="abbox-state" id="abState">대기</span>
+      </div>
+      <div class="abrow">
+        <button class="abbtn" id="abA"><em>A 시작</em><span id="aTime">--:--</span></button>
+        <button class="abbtn" id="abB"><em>B 끝</em><span id="bTime">--:--</span></button>
+        <button class="abloop" id="abLoop">반복 ON</button>
+        <button class="absave" id="abSave">+ 구간 저장</button>
+      </div>
+      <p class="abhint" id="abHint">A와 B를 잡으면 그 구간만 반복해요.</p>
+      <ul class="seglist" id="segList"></ul>
+    </section>
+  </div>
+</div>
+
+<div class="modal-layer" id="modalLayer" hidden>
+  <div class="modal-scrim" id="modalScrim"></div>
+  <div class="sheet" id="sheet" role="dialog" aria-modal="true"></div>
+</div>
+
+<div class="toast" id="toast" hidden></div>
+
+<audio id="audio" preload="metadata"></audio>
+
+<script type="module" src="js/app.js?v=1"></script>
+</body>
+</html>
