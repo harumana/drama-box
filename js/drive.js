@@ -244,10 +244,15 @@ export class DriveHub {
   async api(source, url, { method = 'GET', body, headers = {} } = {}) {
     const h = new Headers(headers);
     let target = url;
+    // 공유 드라이브(Shared Drive) 안의 파일·폴더도 읽으려면 모든 요청에 이 값이 필요하다.
+    // (없으면 403 "The supportsAllDrives parameter was not set to true.")
+    if (!/[?&]supportsAllDrives=/.test(target)) {
+      target += (target.includes('?') ? '&' : '?') + 'supportsAllDrives=true';
+    }
     if (source.kind === 'public') {
       const key = source.apiKey || '';
       if (!key) throw new DriveError('API 키가 필요해요.', 400);
-      target += (url.includes('?') ? '&' : '?') + qs({ key, supportsAllDrives: 'true' });
+      target += (target.includes('?') ? '&' : '?') + qs({ key });
     } else {
       let token = await this.tokenFor(source.id);
       h.set('Authorization', `Bearer ${token}`);
@@ -278,6 +283,7 @@ export class DriveHub {
         fields: FIELDS,
         pageSize: '1000',
         orderBy: 'name_natural',
+        supportsAllDrives: 'true',
         includeItemsFromAllDrives: 'true',
         pageToken,
       })}`;
@@ -291,7 +297,7 @@ export class DriveHub {
 
   async getFolderName(source, folderId) {
     try {
-      const res = await this.api(source, `${API}/files/${encodeURIComponent(folderId)}?${qs({ fields: 'id,name' })}`);
+      const res = await this.api(source, `${API}/files/${encodeURIComponent(folderId)}?${qs({ fields: 'id,name', supportsAllDrives: 'true' })}`);
       const json = await res.json();
       return json.name || '';
     } catch { return ''; }

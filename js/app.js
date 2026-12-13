@@ -16,7 +16,7 @@ const {
   gradientFor, toast, openSheet, closeSheet, confirmSheet, setBusy, download, pickFile,
 } = U;
 
-const APP_VERSION = '1.0.0';
+const APP_VERSION = '1.0.1';
 
 const store = new Store();
 const drive = new DriveHub(store);
@@ -62,8 +62,10 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', applyThe
 async function registerSW() {
   if (!('serviceWorker' in navigator)) return;
   try {
-    await navigator.serviceWorker.register(BASE + 'sw.js', { scope: BASE });
+    // updateViaCache:'none' — iOS Safari가 캐시한 sw.js를 쓰지 않고 항상 새로 받게 한다
+    const reg = await navigator.serviceWorker.register(BASE + 'sw.js', { scope: BASE, updateViaCache: 'none' });
     drive.swReady();
+    reg.update?.().catch(() => {});
   } catch (e) { console.warn('sw', e); }
 }
 

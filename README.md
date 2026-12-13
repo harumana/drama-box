@@ -29,6 +29,7 @@
 - 여러 구글 계정을 **동시에** 연결 (계정마다 토큰·이메일을 따로 보관, `select_account`)
 - 로그인 없이 **공개 폴더 + Google API 키**로도 연결
 - 링크로 한 번에 추가: `?add=폴더ID&name=이름` (API 키 모드면 `&key=API키`)
+- **공유 드라이브(Shared Drive)** 안의 폴더도 지원 — 모든 Drive 요청에 `supportsAllDrives=true`, 목록에는 `includeItemsFromAllDrives=true`를 붙여요
 
 **설정**
 - 테마: 시스템 설정 / 라이트 / 다크 (기본 시스템 설정)
