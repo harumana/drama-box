@@ -16,7 +16,7 @@ const {
   gradientFor, toast, openSheet, closeSheet, confirmSheet, setBusy, download, pickFile,
 } = U;
 
-const APP_VERSION = '1.0.1';
+const APP_VERSION = '1.0.2';
 
 const store = new Store();
 const drive = new DriveHub(store);
