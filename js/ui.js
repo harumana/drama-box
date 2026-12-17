@@ -15,6 +15,25 @@ export function icon(name, cls = '') {
   return `<svg class="${cls}" aria-hidden="true"><use href="#i-${name}"/></svg>`;
 }
 
+/**
+ * 화면에 붙여도 되는 주소만 통과시킨다 — http(s)·blob·상대경로.
+ * javascript:·data: 처럼 스크립트가 될 수 있는 주소는 빈 문자열로 막는다.
+ */
+export function safeUrl(raw) {
+  if (raw == null) return '';
+  const s = String(raw).trim();
+  if (!s) return '';
+  // 제어문자·역슬래시를 끼워 스킴 검사를 피하는 우회(java\tscript: 등)를 막는다
+  if (/[\u0000-\u001f\u007f\\]/.test(s)) return '';
+  const scheme = s.match(/^([a-zA-Z][a-zA-Z0-9+.\-]*):/);
+  if (scheme) {
+    const proto = scheme[1].toLowerCase();
+    return (proto === 'http' || proto === 'https' || proto === 'blob') ? s : '';
+  }
+  if (s.startsWith('//')) return 'https:' + s;   // 프로토콜 상대 주소
+  return s;                                       // 상대 경로
+}
+
 export function fmtTime(sec) {
   const s = Math.max(0, Math.floor(Number(sec) || 0));
   const h = Math.floor(s / 3600);
@@ -91,38 +110,76 @@ export function toast(msg, { error = false, ms = 2400 } = {}) {
 const layer = () => document.getElementById('modalLayer');
 const sheetEl = () => document.getElementById('sheet');
 let sheetStack = 0;
+let lastFocus = null;
+
+function focusables(root) {
+  return Array.from(root.querySelectorAll(
+    'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])'
+  )).filter((el) => !el.hidden && el.getAttribute('aria-hidden') !== 'true');
+}
 
 export function closeSheet() {
   const l = layer();
   if (!l) return;
   l.hidden = true;
   const s = sheetEl();
-  if (s) s.innerHTML = '';
+  if (s) {
+    s.innerHTML = '';
+    s.removeAttribute('aria-labelledby');
+    s.removeAttribute('aria-label');
+  }
   sheetStack = 0;
   document.body.style.overflow = '';
   window.removeEventListener('keydown', onKey);
+  const back = lastFocus;
+  lastFocus = null;
+  if (back && back.isConnected && typeof back.focus === 'function') {
+    try { back.focus({ preventScroll: true }); } catch {}
+  }
 }
-function onKey(e) { if (e.key === 'Escape') closeSheet(); }
+
+function onKey(e) {
+  const s = sheetEl();
+  if (!s || layer().hidden) return;
+  if (e.key === 'Escape') { closeSheet(); return; }
+  if (e.key !== 'Tab') return;
+  // 포커스가 시트 밖으로 나가지 않게 가둔다
+  const items = focusables(s);
+  if (!items.length) { e.preventDefault(); try { s.focus({ preventScroll: true }); } catch {} return; }
+  const first = items[0];
+  const last = items[items.length - 1];
+  const active = document.activeElement;
+  if (e.shiftKey && (active === first || !s.contains(active))) { e.preventDefault(); last.focus(); }
+  else if (!e.shiftKey && (active === last || !s.contains(active))) { e.preventDefault(); first.focus(); }
+}
 
 export function openSheet({ title = '', desc = '', body = '', foot = '', onMount, dismissible = true }) {
   const l = layer();
   const s = sheetEl();
   if (!l || !s) return { close: closeSheet, el: s };
+  const wasOpen = !l.hidden && sheetStack > 0;
+  if (!wasOpen) lastFocus = document.activeElement;
   s.innerHTML = `
     <div class="grab"></div>
     <div class="sheet-body">
-      ${title ? `<h2>${esc(title)}</h2>` : ''}
+      ${title ? `<h2 id="sheetTitle">${esc(title)}</h2>` : ''}
       ${desc ? `<p class="desc">${desc}</p>` : ''}
       ${body}
     </div>
     ${foot ? `<div class="sheet-foot">${foot}</div>` : ''}
   `;
+  if (title) s.setAttribute('aria-labelledby', 'sheetTitle');
+  else { s.removeAttribute('aria-labelledby'); s.setAttribute('aria-label', '대화 상자'); }
+  if (!s.hasAttribute('tabindex')) s.tabIndex = -1;
   l.hidden = false;
   sheetStack += 1;
   const scrim = document.getElementById('modalScrim');
   if (scrim) scrim.onclick = dismissible ? closeSheet : null;
   window.addEventListener('keydown', onKey);
   if (onMount) onMount(s);
+  // 시트 안으로 포커스를 옮긴다 — 스크린리더·키보드가 배경에 남지 않게
+  const target = s.querySelector('[autofocus]') || focusables(s)[0] || s;
+  setTimeout(() => { try { target.focus({ preventScroll: true }); } catch {} }, 30);
   return { close: closeSheet, el: s };
 }
 

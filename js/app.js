@@ -13,10 +13,10 @@ import * as U from './ui.js';
 
 const {
   $, $$, esc, icon, fmtTime, fmtStamp, fmtClock, nat, prettyName, initialOf,
-  gradientFor, toast, openSheet, closeSheet, confirmSheet, setBusy, download, pickFile,
+  gradientFor, toast, openSheet, closeSheet, confirmSheet, setBusy, download, pickFile, safeUrl,
 } = U;
 
-const APP_VERSION = '1.0.2';
+const APP_VERSION = '1.0.3';
 
 const store = new Store();
 const drive = new DriveHub(store);
@@ -38,6 +38,8 @@ let closingUI = false;
    초기화
    ========================================================= */
 function boot() {
+  // 저장에 실패하면(용량 초과·사생활 보호 모드 등) 조용히 넘어가지 않고 알린다
+  store.onSaveError = () => toast('기록을 저장하지 못했어요. 저장 공간을 확인해 주세요.', { error: true, ms: 4000 });
   applyTheme();
   document.documentElement.classList.toggle('no-art', !!store.settings.artHidden);
   document.body.classList.toggle('no-art', !!store.settings.artHidden);
@@ -283,7 +285,7 @@ function coverSrc(work) {
   if (!work || !work.coverId) return '';
   const source = store.source(work.sourceId);
   if (!source) return '';
-  try { return drive.imageUrl(source, work.coverId); } catch { return ''; }
+  try { return safeUrl(drive.imageUrl(source, work.coverId)); } catch { return ''; }
 }
 
 function coverHTML(work, extra = '') {
@@ -1015,8 +1017,9 @@ function renderDrive() {
     const works = store.worksOf(s.id);
     const last = s.lastSync ? timeAgo(s.lastSync) : '아직 동기화 전';
     const expired = s.kind === 'oauth' && !(s.token && Date.now() < s.expiresAt);
+    const needKey = s.kind === 'public' && !s.apiKey;
     const badge = s.kind === 'public'
-      ? '<span class="badge">공개 폴더</span>'
+      ? (needKey ? '<span class="badge warn">API 키 필요</span>' : '<span class="badge">공개 폴더</span>')
       : `<span class="badge acct">${esc(s.email || '계정')}</span>`;
     return `
       <div class="srcitem">
@@ -1033,6 +1036,7 @@ function renderDrive() {
           <span class="acts">
             <button class="icon-btn" data-act="src-refresh" data-id="${s.id}" aria-label="새로고침">${icon('refresh')}</button>
             ${s.kind === 'oauth' ? `<button class="icon-btn" data-act="src-reconnect" data-id="${s.id}" aria-label="다시 연결">${icon('link')}</button>` : ''}
+            ${needKey ? `<button class="icon-btn" data-act="src-key" data-id="${s.id}" aria-label="API 키 입력">${icon('link')}</button>` : ''}
             <button class="icon-btn" data-act="src-rename" data-id="${s.id}" aria-label="이름 변경">${icon('edit')}</button>
             <button class="icon-btn" data-act="src-remove" data-id="${s.id}" aria-label="연결 해제">${icon('trash')}</button>
           </span>
@@ -1052,31 +1056,34 @@ function timeAgo(ts) {
 /* ---------- connect ---------- */
 function addSourceSheet(prefill = {}) {
   const hasKey = !!prefill.apiKey;
+  const editId = prefill.editId || '';
   let kind = prefill.kind || (hasKey ? 'public' : 'oauth');
   const { el } = openSheet({
-    title: '드라이브 연결',
-    desc: '오디오 드라마가 든 폴더를 연결해요. 폴더 링크를 그대로 붙여넣어도 돼요.',
+    title: editId ? 'API 키 입력' : '드라이브 연결',
+    desc: editId
+      ? '백업에서 복원한 공개 폴더예요. 읽으려면 Google API 키를 다시 넣어 주세요.'
+      : '오디오 드라마가 든 폴더를 연결해요. 폴더 링크를 그대로 붙여넣어도 돼요.',
     body: `
-      <div class="seg-tabs" id="kindTabs" style="margin-bottom:14px">
+      ${editId ? '' : `<div class="seg-tabs" id="kindTabs" style="margin-bottom:14px">
         <button data-kind="oauth" class="${kind === 'oauth' ? 'on' : ''}">내 Google 계정</button>
         <button data-kind="public" class="${kind === 'public' ? 'on' : ''}">공개 폴더 · API 키</button>
-      </div>
+      </div>`}
       <div class="field">
         <label for="srcLabel">이름</label>
         <input class="input" id="srcLabel" placeholder="예: 유실 시리즈" value="${esc(prefill.label || '')}" />
       </div>
       <div class="field">
         <label for="srcFolder">폴더 링크 또는 ID</label>
-        <input class="input" id="srcFolder" placeholder="https://drive.google.com/drive/folders/…" value="${esc(prefill.folderId || '')}" autocapitalize="off" spellcheck="false" />
+        <input class="input" id="srcFolder" placeholder="https://drive.google.com/drive/folders/…" value="${esc(prefill.folderId || '')}" autocapitalize="off" spellcheck="false" ${editId ? 'readonly' : ''} />
       </div>
       <div class="field" id="keyField" ${kind === 'public' ? '' : 'hidden'}>
         <label for="srcKey">Google API 키</label>
         <input class="input" id="srcKey" placeholder="AIza…" value="${esc(prefill.apiKey || '')}" autocomplete="off" spellcheck="false" />
         <p class="hint">링크 공유된 폴더를 로그인 없이 읽을 때 써요. Google Cloud 콘솔에서 Drive API 키를 만들 수 있어요.</p>
       </div>
-      <p class="hint" id="connHint">계정 연결은 읽기 전용(drive.readonly) 권한만 요청해요.</p>
+      <p class="hint" id="connHint">${kind === 'public' ? '공개 링크로 공유된 폴더만 읽을 수 있어요.' : '계정 연결은 읽기 전용(drive.readonly) 권한만 요청해요.'}</p>
     `,
-    foot: `<button class="btn ghost" data-x="cancel">취소</button><button class="btn primary" data-x="add">연결하기</button>`,
+    foot: `<button class="btn ghost" data-x="cancel">취소</button><button class="btn primary" data-x="add">${editId ? '저장' : '연결하기'}</button>`,
   });
 
   const labelEl = el.querySelector('#srcLabel');
@@ -1104,6 +1111,23 @@ function addSourceSheet(prefill = {}) {
     const apiKey = keyEl.value.trim();
     if (!folderId) { toast('폴더 링크나 ID를 확인해 주세요.', { error: true }); folderEl.focus(); return; }
     if (kind === 'public' && !apiKey) { toast('API 키를 입력해 주세요.', { error: true }); keyEl.focus(); return; }
+    if (editId) {
+      setBusy(addBtn, true, '키 확인 중…');
+      const existing = store.source(editId);
+      if (!existing) { setBusy(addBtn, false); toast('연결 정보를 찾지 못했어요.', { error: true }); return; }
+      try {
+        const probe = { id: editId, kind: 'public', apiKey, folderId: existing.folderId };
+        await drive.listFolder(probe, existing.folderId);
+        store.updateSource(editId, { apiKey, label: label || existing.label, error: '' });
+        closeSheet();
+        toast('키를 저장했어요. 작품을 읽어 오는 중…');
+        scanSource(store.source(editId), { force: true });
+      } catch (err) {
+        handleDriveError(err);
+        setBusy(addBtn, false);
+      }
+      return;
+    }
     if (store.sources.some((s) => s.folderId === folderId)) {
       toast('이미 연결된 폴더예요.');
       closeSheet();
@@ -1320,7 +1344,7 @@ function openSettings() {
       </div>
       <div class="setrow">
         <div class="sl"><b>외부 링크로 열기</b><small>사파리 같은 브라우저에서 새 창으로 열어요</small></div>
-        <div class="sr"><a class="btn sm" href="${esc(appPageUrl())}" target="_blank" rel="noopener noreferrer" style="text-decoration:none">열기</a></div>
+        <div class="sr"><a class="btn sm" href="${esc(safeUrl(appPageUrl()))}" target="_blank" rel="noopener noreferrer" style="text-decoration:none">열기</a></div>
       </div>
       <div class="setrow">
         <div class="sl"><b>앱 링크 복사</b><small>주소를 복사해 붙여넣어요</small></div>
@@ -1385,13 +1409,15 @@ async function importBackup() {
   el.querySelectorAll('[data-mode]').forEach((b) => {
     b.onclick = () => {
       try {
-        store.importObject(obj, { merge: b.dataset.mode === 'merge' });
+        const summary = store.importObject(obj, { merge: b.dataset.mode === 'merge' });
         applyTheme();
         document.documentElement.classList.toggle('no-art', !!store.settings.artHidden);
         document.body.classList.toggle('no-art', !!store.settings.artHidden);
         closeSheet();
         setView('library');
-        toast('백업을 불러왔어요. 드라이브를 다시 연결해 주세요.');
+        toast(summary.dropped
+          ? `백업을 불러왔어요 (손상된 항목 ${summary.dropped}개는 건넜어요). 드라이브를 다시 연결해 주세요.`
+          : '백업을 불러왔어요. 드라이브를 다시 연결해 주세요.');
         drive.restoreTokens();
         autoSync();
       } catch (e) {
@@ -1510,6 +1536,11 @@ function bindGlobal() {
         } catch (err) { handleDriveError(err); }
         break;
       }
+      case 'src-key': {
+        const s = store.source(id);
+        if (s) addSourceSheet({ kind: 'public', label: s.label, folderId: s.folderId, editId: s.id });
+        break;
+      }
       case 'src-rename': {
         const s = store.source(id);
         if (!s) break;
@@ -1588,7 +1619,8 @@ function openWorkMenu() {
   const driveBtn = el.querySelector('[data-m="drive"]');
   if (driveBtn) driveBtn.onclick = () => {
     closeSheet();
-    window.open(`https://drive.google.com/drive/folders/${work.folderId}`, '_blank', 'noopener');
+    if (!/^[A-Za-z0-9_-]{6,300}$/.test(String(work.folderId || ''))) { toast('폴더 주소를 찾지 못했어요.', { error: true }); return; }
+    window.open(`https://drive.google.com/drive/folders/${encodeURIComponent(work.folderId)}`, '_blank', 'noopener');
   };
   el.querySelector('[data-m="rename"]').onclick = async () => {
     closeSheet();

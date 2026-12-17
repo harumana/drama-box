@@ -22,6 +22,118 @@ export const DEFAULTS = () => ({
 
 const clone = (v) => JSON.parse(JSON.stringify(v));
 
+/* ---------- 값 검사 도우미 (백업 파일·저장소 읽기 공용) ---------- */
+const isPlainObject = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+const asString = (v, max = 300) => (typeof v === 'string' ? v.slice(0, max) : '');
+const asNumber = (v, fallback = 0) => {
+  const n = Number(v);
+  return Number.isFinite(n) ? n : fallback;
+};
+const DRIVE_ID = /^[A-Za-z0-9_-]{6,300}$/;
+const THEMES = ['system', 'light', 'dark'];
+const SKIP_SECS = [10, 15, 30, 60];
+/** JSON에서 온 객체에 섞여 들어올 수 있는 프로토타입 오염 키 */
+const BLOCKED_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+
+function cleanSettings(raw) {
+  const out = DEFAULTS().settings;
+  if (!isPlainObject(raw)) return out;
+  if (THEMES.includes(raw.theme)) out.theme = raw.theme;
+  const skip = Number(raw.skipSec);
+  if (SKIP_SECS.includes(skip)) out.skipSec = skip;
+  if (typeof raw.artHidden === 'boolean') out.artHidden = raw.artHidden;
+  return out;
+}
+
+function cleanSource(raw) {
+  if (!isPlainObject(raw)) return null;
+  const id = asString(raw.id, 80);
+  const folderId = asString(raw.folderId, 300);
+  if (!id || !DRIVE_ID.test(folderId)) return null;
+  const kind = raw.kind === 'public' ? 'public' : 'oauth';
+  return {
+    id,
+    label: asString(raw.label, 120) || (kind === 'public' ? '공개 폴더' : '내 드라이브'),
+    kind,
+    folderId,
+    // 비밀값은 백업에 담지 않는다(내보내기에서 제외). 예전 백업에 들어 있으면 살리지 않는다.
+    apiKey: '',
+    email: kind === 'oauth' ? asString(raw.email, 200) : '',
+    name: asString(raw.name, 120),
+    token: '',
+    expiresAt: 0,
+    addedAt: asNumber(raw.addedAt, now()),
+    lastSync: asNumber(raw.lastSync, 0),
+    error: '',
+  };
+}
+
+function cleanTrack(raw) {
+  if (!isPlainObject(raw)) return null;
+  const id = asString(raw.id, 300);
+  if (!DRIVE_ID.test(id)) return null;
+  return {
+    id,
+    name: asString(raw.name, 300),
+    sub: raw.sub == null ? null : (asString(raw.sub, 200) || null),
+    size: Math.max(0, asNumber(raw.size, 0)),
+    duration: Math.max(0, asNumber(raw.duration, 0)),
+  };
+}
+
+function cleanWork(raw, key) {
+  if (!isPlainObject(raw)) return null;
+  const id = asString(raw.id, 300) || asString(key, 300);
+  if (!DRIVE_ID.test(id)) return null;
+  const tracks = Array.isArray(raw.tracks) ? raw.tracks.map(cleanTrack).filter(Boolean) : [];
+  return {
+    id,
+    sourceId: asString(raw.sourceId, 80),
+    name: asString(raw.name, 300),
+    folderId: DRIVE_ID.test(asString(raw.folderId, 300)) ? asString(raw.folderId, 300) : id,
+    order: asNumber(raw.order, 0),
+    coverId: DRIVE_ID.test(asString(raw.coverId, 300)) ? asString(raw.coverId, 300) : null,
+    tracks,
+    scannedAt: asNumber(raw.scannedAt, 0),
+    folderCount: asNumber(raw.folderCount, 0),
+  };
+}
+
+function cleanPosition(raw) {
+  if (!isPlainObject(raw)) return null;
+  return {
+    t: Math.max(0, asNumber(raw.t, 0)),
+    d: Math.max(0, asNumber(raw.d, 0)),
+    at: asNumber(raw.at, 0),
+  };
+}
+
+function cleanRecent(raw) {
+  if (!isPlainObject(raw)) return null;
+  const workId = asString(raw.workId, 300);
+  const trackId = asString(raw.trackId, 300);
+  if (!workId || !trackId) return null;
+  return { workId, trackId, at: asNumber(raw.at, 0) };
+}
+
+function cleanSegment(raw) {
+  if (!isPlainObject(raw)) return null;
+  const id = asString(raw.id, 80);
+  const trackId = asString(raw.trackId, 300);
+  if (!id || !trackId) return null;
+  const a = Math.max(0, asNumber(raw.a, 0));
+  const b = raw.b == null ? null : Math.max(a, asNumber(raw.b, a));
+  return {
+    id,
+    workId: asString(raw.workId, 300),
+    trackId,
+    a,
+    b,
+    memo: asString(raw.memo, 2000),
+    at: asNumber(raw.at, 0),
+  };
+}
+
 export function uid(prefix = 's') {
   try {
     if (crypto && crypto.randomUUID) return prefix + '_' + crypto.randomUUID().slice(0, 8);
@@ -34,6 +146,9 @@ export const now = () => Date.now();
 export class Store {
   constructor() {
     this.data = this._read();
+    /** 저장 실패를 화면에 알리는 콜백 — app.js가 연결한다 */
+    this.onSaveError = null;
+    this._lastSaveErrorAt = 0;
   }
 
   _read() {
@@ -43,24 +158,40 @@ export class Store {
     if (!raw) return base;
     let parsed = null;
     try { parsed = JSON.parse(raw); } catch { return base; }
-    if (!parsed || typeof parsed !== 'object') return base;
-    const out = Object.assign(base, parsed);
-    out.settings = Object.assign(DEFAULTS().settings, parsed.settings || {});
+    if (!isPlainObject(parsed)) return base;
+    const out = base;
+    for (const [k, v] of Object.entries(parsed)) {
+      if (BLOCKED_KEYS.has(k) || k === 'settings') continue;
+      out[k] = v;
+    }
+    out.settings = cleanSettings(parsed.settings);
     if (!Array.isArray(out.sources)) out.sources = [];
-    if (!out.works || typeof out.works !== 'object') out.works = {};
-    if (!out.positions || typeof out.positions !== 'object') out.positions = {};
+    else out.sources = out.sources.filter((s) => isPlainObject(s) && typeof s.id === 'string');
+    if (!isPlainObject(out.works)) out.works = {};
+    if (!isPlainObject(out.positions)) out.positions = {};
     if (!Array.isArray(out.recent)) out.recent = [];
     if (!Array.isArray(out.segments)) out.segments = [];
     return out;
   }
 
+  /** 저장 — 실패하면 false를 돌려주고, 연결된 onSaveError로 화면에 알린다 */
   save() {
     try {
       localStorage.setItem(KEY, JSON.stringify(this.data));
       return true;
     } catch (e) {
+      this._notifySaveError(e);
       return false;
     }
+  }
+
+  _notifySaveError(error) {
+    const at = now();
+    if (at - this._lastSaveErrorAt < 8000) return;   // 토스트가 쏟아지지 않게
+    this._lastSaveErrorAt = at;
+    const cb = this.onSaveError;
+    if (typeof cb !== 'function') return;
+    try { cb(error); } catch {}
   }
 
   get settings() { return this.data.settings; }
@@ -200,30 +331,71 @@ export class Store {
   /* ---------- backup ---------- */
   exportObject() {
     const copy = clone(this.data);
-    // 토큰은 백업 파일에 담지 않는다 — 다시 연결하면 된다
-    copy.sources = copy.sources.map(({ token, expiresAt, ...rest }) => rest);
+    // 비밀값(토큰·API 키)은 백업 파일에 담지 않는다 — 다시 연결하면 된다
+    copy.sources = copy.sources.map(({ token, apiKey, expiresAt, ...rest }) => rest);
     copy.exportedAt = new Date().toISOString();
     copy.app = 'DRAMA BOX';
     return copy;
   }
 
-  importObject(obj, { merge = false } = {}) {
-    if (!obj || typeof obj !== 'object') throw new Error('백업 파일을 읽을 수 없어요.');
-    const incoming = {
-      settings: obj.settings || {},
-      sources: Array.isArray(obj.sources) ? obj.sources : [],
-      works: obj.works && typeof obj.works === 'object' ? obj.works : {},
-      positions: obj.positions && typeof obj.positions === 'object' ? obj.positions : {},
-      recent: Array.isArray(obj.recent) ? obj.recent : [],
-      segments: Array.isArray(obj.segments) ? obj.segments : [],
-    };
-    if (!incoming.sources.length && !incoming.works && !incoming.segments && !obj.settings) {
+  /** 백업 JSON을 검사해 안전한 값만 \{ settings, sources, works, positions, recent, segments, dropped \}로 만든다 */
+  _cleanBackup(obj) {
+    if (!isPlainObject(obj)) throw new Error('백업 파일을 읽을 수 없어요.');
+    if (obj.app != null && String(obj.app) !== 'DRAMA BOX') {
       throw new Error('DRAMA BOX 백업 파일이 아니에요.');
     }
+    const known = ['settings', 'sources', 'works', 'positions', 'recent', 'segments'];
+    if (!known.some((k) => k in obj)) throw new Error('DRAMA BOX 백업 파일이 아니에요.');
+
+    // 기본 스키마/타입 검사 — 형식이 어긋난 파일은 일부만 반영하지 않고 거부한다
+    const wrong = [
+      ['settings', isPlainObject],
+      ['sources', Array.isArray],
+      ['works', isPlainObject],
+      ['positions', isPlainObject],
+      ['recent', Array.isArray],
+      ['segments', Array.isArray],
+    ].filter(([key, ok]) => obj[key] != null && !ok(obj[key])).map(([key]) => key);
+    if (wrong.length) {
+      throw new Error(`백업 파일 형식이 올바르지 않아요 (${wrong.join(', ')}).`);
+    }
+
+    const settings = cleanSettings(obj.settings);
+    const rawSources = Array.isArray(obj.sources) ? obj.sources : [];
+    const sources = rawSources.map(cleanSource).filter(Boolean);
+    const works = {};
+    if (isPlainObject(obj.works)) {
+      for (const [key, value] of Object.entries(obj.works)) {
+        if (BLOCKED_KEYS.has(key)) continue;
+        const work = cleanWork(value, key);
+        if (work) works[work.id] = work;
+      }
+    }
+    const positions = {};
+    if (isPlainObject(obj.positions)) {
+      for (const [key, value] of Object.entries(obj.positions)) {
+        if (BLOCKED_KEYS.has(key) || !DRIVE_ID.test(String(key))) continue;
+        const pos = cleanPosition(value);
+        if (pos) positions[key] = pos;
+      }
+    }
+    const recent = (Array.isArray(obj.recent) ? obj.recent : [])
+      .map(cleanRecent).filter(Boolean)
+      .sort((a, b) => (b.at || 0) - (a.at || 0)).slice(0, 30);
+    const segments = (Array.isArray(obj.segments) ? obj.segments : []).map(cleanSegment).filter(Boolean);
+
+    const sent = rawSources.length + (isPlainObject(obj.works) ? Object.keys(obj.works).length : 0) + (Array.isArray(obj.segments) ? obj.segments.length : 0);
+    const kept = sources.length + Object.keys(works).length + segments.length;
+    if (sent > 0 && kept === 0) throw new Error('백업 내용이 손상되어 불러올 수 없어요.');
+    return { settings: settings, sources: sources, works: works, positions: positions, recent: recent, segments: segments, dropped: sent - kept };
+  }
+
+  importObject(obj, { merge = false } = {}) {
+    const incoming = this._cleanBackup(obj);
     if (merge) {
       const have = new Set(this.data.sources.map((s) => s.id));
       for (const s of incoming.sources) {
-        if (!have.has(s.id)) this.data.sources.push(Object.assign({ token: '', expiresAt: 0 }, s));
+        if (!have.has(s.id)) this.data.sources.push(Object.assign({}, s));
       }
       Object.assign(this.data.works, incoming.works);
       Object.assign(this.data.positions, incoming.positions);
@@ -235,15 +407,22 @@ export class Store {
     } else {
       this.data = Object.assign(DEFAULTS(), {
         version: 1,
-        settings: Object.assign(DEFAULTS().settings, incoming.settings),
-        sources: incoming.sources.map((s) => Object.assign({}, s, { token: '', expiresAt: 0 })),
+        settings: incoming.settings,
+        sources: incoming.sources,
         works: incoming.works,
         positions: incoming.positions,
         recent: incoming.recent,
         segments: incoming.segments,
       });
     }
-    this.save();
+    const saved = this.save();
+    if (!saved) throw new Error('저장 공간이 부족해 백업을 저장하지 못했어요.');
+    return {
+      sources: incoming.sources.length,
+      works: Object.keys(incoming.works).length,
+      segments: incoming.segments.length,
+      dropped: incoming.dropped,
+    };
   }
 
   reset() {
