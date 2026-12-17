@@ -2,7 +2,7 @@
    - 앱 껍데기는 오프라인 캐시
    - /_drive/<source>/<file> 는 구글 드라이브로 토큰을 붙여 Range 그대로 중계 (시크 가능)
 */
-const CACHE = 'drama-box-v2';
+const CACHE = 'drama-box-v3';
 const SHELL = [
   './',
   './index.html',

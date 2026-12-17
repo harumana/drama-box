@@ -1267,6 +1267,33 @@ function handleDriveError(e) {
 /* =========================================================
    설정
    ========================================================= */
+/** 이 앱의 주소 — 해시(#/work/…)는 빼고 사이트 주소만 */
+function appPageUrl() {
+  return location.origin + location.pathname;
+}
+
+async function copyAppLink() {
+  const url = appPageUrl();
+  let ok = false;
+  try {
+    if (navigator.clipboard?.writeText) { await navigator.clipboard.writeText(url); ok = true; }
+  } catch {}
+  if (!ok) {
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = url;
+      ta.setAttribute('readonly', '');
+      ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0';
+      document.body.appendChild(ta);
+      ta.select();
+      ta.setSelectionRange(0, url.length);
+      ok = document.execCommand('copy');
+      ta.remove();
+    } catch { ok = false; }
+  }
+  toast(ok ? '앱 링크를 복사했어요' : '복사하지 못했어요. 주소를 길게 눌러 복사해 주세요.', { error: !ok });
+}
+
 function openSettings() {
   const s = store.settings;
   const kb = Math.max(1, Math.round(store.usageBytes() / 1024));
@@ -1290,6 +1317,14 @@ function openSettings() {
       <div class="setrow">
         <div class="sl"><b>앨범아트</b><small>끄면 목록과 재생 화면에서 표지를 숨겨요</small></div>
         <div class="sr"><button class="switch ${s.artHidden ? '' : 'on'}" data-act="settings-art" aria-label="앨범아트 표시"></button></div>
+      </div>
+      <div class="setrow">
+        <div class="sl"><b>외부 링크로 열기</b><small>사파리 같은 브라우저에서 새 창으로 열어요</small></div>
+        <div class="sr"><a class="btn sm" href="${esc(appPageUrl())}" target="_blank" rel="noopener noreferrer" style="text-decoration:none">열기</a></div>
+      </div>
+      <div class="setrow">
+        <div class="sl"><b>앱 링크 복사</b><small>주소를 복사해 붙여넣어요</small></div>
+        <div class="sr"><button class="btn sm" data-act="copy-link">복사</button></div>
       </div>
       <div class="setrow">
         <div class="sl"><b>백업 · 복원</b><small>북마크·구간·재생 위치를 JSON으로</small></div>
@@ -1399,6 +1434,8 @@ function bindGlobal() {
       if (seg) playSavedSegment(seg);
       return;
     }
+
+    if (act === 'copy-link') { copyAppLink(); return; }
 
     switch (act) {
       case 'settings': openSettings(); break;
